@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: pip install -q numpy==2.* shapely==2.1.* pyarrow
       - id: xem
         run: |
@@ -21,8 +21,10 @@ jobs:
           if [ "$REL" != "$CU" ] || [ "${{ github.event_name }}" != schedule ]; then echo "lam=1" >> "$GITHUB_OUTPUT"; fi
       - if: steps.xem.outputs.lam
         run: |
-          python3 cong-cu/lay_du_lieu.py "${{ steps.xem.outputs.rel }}" du-lieu && rm du-lieu/segment.parquet
-          python3 cong-cu/tao_ban_do_vn.py du-lieu bd && rm -f bd/ds.json
+          python3 cong-cu/lay_du_lieu.py "${{ steps.xem.outputs.rel }}" du-lieu
+          rm du-lieu/segment.parquet
+          python3 cong-cu/tao_ban_do_vn.py du-lieu bd
+          rm -f bd/ds.json
           python3 cong-cu/danh_sach.py "${{ steps.xem.outputs.rel }}" bd cu.json
       - if: steps.xem.outputs.lam
         run: |

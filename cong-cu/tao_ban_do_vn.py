@@ -2,7 +2,7 @@
 Cách dùng: python3 tao_ban_do_vn.py <thư mục dữ liệu> <thư mục bd>. Cần roads.pkl, vn.pkl (đã lọc theo Việt Nam) và các file parquet."""
 import sys, os, re, json, struct, math, pickle, time, collections, shutil
 import numpy as np, shapely, shapely.ops as so, pyarrow.parquet as pq
-from multiprocessing import Pool
+from multiprocessing import get_context
 SRC, OUT = (sys.argv + ["", ""])[1:3]; U = 100000
 CLS = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'track', 'rail', 'river', 'stream', 'water', 'commune', 'province', 'service']; CI = {c: i for i, c in enumerate(CLS)}
 LV = {1: (8, {'trunk', 'primary', 'secondary', 'tertiary', 'rail', 'river', 'water', 'commune', 'province'}, 0.0003, 4e-7), 2: (11, set(CLS), 0.00005, 0)}
@@ -101,6 +101,6 @@ if __name__ == '__main__':
             for y in range(int(lat2y(y1, z)), int(lat2y(y0, z)) + 1):
                 if VN.intersects(shapely.box(x2lon(x, z), y2lat(y + 1, z), x2lon(x + 1, z), y2lat(y, z))): jobs.append((lv, x, y))
     print(len(jobs), 'mảnh', flush=True)
-    with Pool(4) as P: r = P.map(chunk, jobs, 4)
+    with get_context("fork").Pool(4) as P: r = P.map(chunk, jobs, 4)
     for lv in LV: q = [v for v, j in zip(r, jobs) if j[0] == lv]; print('mức', lv, len(q), 'mảnh', sum(v[0] for v in q) >> 20, 'MB, lớn nhất', max(v[0] for v in q) >> 10, 'KB', max(v[2] for v in q), 'điểm; tổng', sum(v[2] for v in q))
     json.dump({'l': {str(lv): [f'{j[1]}_{j[2]}' for v, j in zip(r, jobs) if j[0] == lv and v[0]] for lv in LV}}, open(OUT + '/ds.json', 'w')); print(round(time.time() - t), 's')
