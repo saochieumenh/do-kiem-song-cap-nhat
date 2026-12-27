@@ -1,0 +1,31 @@
+# Mỗi tuần xem Overture Maps có bản mới chưa. Có thì đóng lại bản đồ Việt Nam và đăng lên nhánh ban-do cho app tải.
+name: Cập nhật bản đồ
+on:
+  schedule: [{ cron: "20 18 * * 0" }]
+  workflow_dispatch: {}
+  push: { branches: [main], paths: ["cong-cu/**", ".github/workflows/ban-do.yml"] }
+permissions: { contents: write }
+concurrency: ban-do
+jobs:
+  ban-do:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q numpy==2.* shapely==2.1.* pyarrow
+      - id: xem
+        run: |
+          REL=$(python3 cong-cu/lay_du_lieu.py); CU=
+          if git fetch -q --depth 1 origin ban-do; then git show FETCH_HEAD:ds.json > cu.json; CU=$(python3 -c "import json;print(json.load(open('cu.json'))['v'])"); fi
+          echo "Mới nhất $REL, đang dùng $CU"; echo "rel=$REL" >> "$GITHUB_OUTPUT"
+          if [ "$REL" != "$CU" ] || [ "${{ github.event_name }}" != schedule ]; then echo "lam=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.xem.outputs.lam
+        run: |
+          python3 cong-cu/lay_du_lieu.py "${{ steps.xem.outputs.rel }}" du-lieu && rm du-lieu/segment.parquet
+          python3 cong-cu/tao_ban_do_vn.py du-lieu bd && rm -f bd/ds.json
+          python3 cong-cu/danh_sach.py "${{ steps.xem.outputs.rel }}" bd cu.json
+      - if: steps.xem.outputs.lam
+        run: |
+          cd bd && git init -q -b ban-do && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Bản đồ Việt Nam ${{ steps.xem.outputs.rel }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ban-do
